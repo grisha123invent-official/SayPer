@@ -6,8 +6,8 @@
 
 **Hold a key, speak, release — the text lands wherever your cursor is.**
 
-A menu-bar dictation app for macOS. It records your voice, sends it to OpenAI Whisper,
-and inserts the result into whatever app you were typing in. No window, no Dock icon.
+A menu-bar dictation app for macOS. It records your voice, sends it to OpenAI for
+transcription, and inserts the result into whatever app you were typing in. No window, no Dock icon.
 
 [![Download](https://img.shields.io/github/v/release/grisha123invent-official/SayPer?label=Download&style=for-the-badge&color=6D5BFF)](https://github.com/grisha123invent-official/SayPer/releases/latest)
 &nbsp;
@@ -21,7 +21,7 @@ and inserts the result into whatever app you were typing in. No window, no Dock 
 
 > [!NOTE]
 > **The interface is in Russian only.** Every label, menu and prompt inside the app is Russian;
-> an English localisation isn't done yet. Transcription itself works in any language Whisper supports.
+> an English localisation isn't done yet. Transcription itself works in any language the OpenAI models support.
 
 ---
 
@@ -111,7 +111,7 @@ per-event sounds with a volume slider.
 |---|---|
 | **macOS 26 or later** | Built against the macOS 26 SDK and uses APIs that don't exist on earlier versions. |
 | **Apple Silicon** | The build is arm64 only; Intel Macs are not supported. |
-| **Your own OpenAI key** | About **$0.006 per minute** of speech — roughly 36 cents per hour of dictation — billed by OpenAI directly to you. |
+| **Your own OpenAI key** | About **$0.0045 per minute** of speech — roughly 27 cents per hour of dictation — billed by OpenAI directly to you. |
 
 ## Install
 
@@ -247,7 +247,7 @@ Internals, signing and troubleshooting are documented in
 ## Take it and change it
 
 The whole app is here — no dependencies, no package manager. Clone it, run `./build.sh install`,
-and you have your own copy running in a minute. Change the hotkey behaviour, swap Whisper for
+and you have your own copy running in a minute. Change the hotkey behaviour, swap the API for
 a local model, restyle the window — it's yours to bend.
 
 Pull requests and issues are welcome. If you're poking at the interface, [design/](design/)
