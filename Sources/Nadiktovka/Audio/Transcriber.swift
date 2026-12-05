@@ -89,16 +89,31 @@ enum Transcriber {
         // Пустой файл — это только заголовок в пару сотен байт.
         guard audio.count > 1_000 else { throw TranscribeError.tooShort }
 
-        var fields: [String: String] = ["model": settings.model.rawValue]
-        if !settings.language.isEmpty {
-            fields["language"] = settings.language
-        }
+        // Поля списком пар, а не словарём: `languages[]` и `keywords[]`
+        // передаются повторением одного имени, по части на значение, —
+        // в словаре такое просто не уместится.
+        var fields: [(name: String, value: String)] = [("model", settings.model.rawValue)]
+        let languages = Self.languageCodes(settings.language)
         let vocabulary = settings.vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !vocabulary.isEmpty {
-            fields["prompt"] = vocabulary
+
+        if settings.model.takesKeywords {
+            // Новая модель умеет держать в голове несколько языков сразу —
+            // ради этого список и заводился: в русской речи постоянно
+            // встречаются английские слова, и модель, которой сказали «тут
+            // только русский», переписывала их кириллицей на слух.
+            for code in languages { fields.append(("languages[]", code)) }
+            // Термины идут по одному. Склеенные в строку, они для модели
+            // просто фраза, и она начинает дописывать её в расшифровку.
+            for term in Self.keywords(from: vocabulary) { fields.append(("keywords[]", term)) }
+        } else {
+            // Старые модели знают только одиночный язык и подсказку строкой.
+            if let first = languages.first { fields.append(("language", first)) }
+            if !vocabulary.isEmpty { fields.append(("prompt", vocabulary)) }
         }
-        // gpt-4o-*-transcribe не поддерживает verbose_json, а text умеют все.
-        fields["response_format"] = "text"
+
+        // Просим json и у старых моделей тоже: `text` из них всех обещан
+        // только у whisper-1, а json отдают все и всегда одинаково.
+        fields.append(("response_format", "json"))
 
         let isM4A = fileURL.pathExtension.lowercased() == "m4a"
         let filename = isM4A ? "audio.m4a" : "audio.wav"
@@ -126,8 +141,7 @@ enum Transcriber {
         let (data, response) = try await upload(request, body: body, onRetry: onRetry)
         try check(response: response, data: data)
 
-        let text = (String(data: data, encoding: .utf8) ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let text = Self.text(fromJSON: data) else { throw TranscribeError.empty }
         guard !text.isEmpty else { throw TranscribeError.empty }
         guard !isHallucination(text) else {
             Log.write("Whisper вернул подделку («\(text.prefix(40))») — не вставляю")
@@ -136,6 +150,37 @@ enum Transcriber {
 
         guard Settings.shared.cleanup else { return text }
         return (try? await cleanup(text: text, apiKey: apiKey)) ?? text
+    }
+
+    /// Текст из ответа. Формат один для всех моделей: `{"text": "…"}`,
+    /// у новой рядом лежат ещё `languages` и `usage` — они нам не нужны.
+    private static func text(fromJSON data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let text = object["text"] as? String else { return nil }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Языки речи. В настройке лежит либо один код, либо несколько через
+    /// запятую — «ru, en» для тех, кто вставляет в русскую речь английские
+    /// слова. Пустая строка значит «определяй сам».
+    private static func languageCodes(_ setting: String) -> [String] {
+        setting.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// Словарь в отдельные термины: человек пишет их и через запятую,
+    /// и с новой строки — принимаем оба способа.
+    ///
+    /// Угловые скобки и переводы строк вырезаются не для красоты: на них
+    /// OpenAI отклоняет весь запрос целиком, и одна случайная скобка
+    /// в словаре оставила бы человека вообще без расшифровки.
+    private static func keywords(from vocabulary: String) -> [String] {
+        vocabulary
+            .split(whereSeparator: { $0 == "," || $0.isNewline })
+            .map { $0.filter { $0 != "<" && $0 != ">" }
+                     .trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     /// Лёгкая правка: пунктуация и слова-паразиты, смысл и формулировки не трогаем.

@@ -17,6 +17,9 @@ struct SettingsSectionGeneral: View {
     private let languages: [(String, String)] = [
         ("", "Автоопределение"),
         ("ru", "Русский"),
+        // Для gpt-transcribe: русская речь с английскими словами внутри.
+        // Старые модели возьмут отсюда только первый код.
+        ("ru,en", "Русский + English"),
         ("en", "English"),
         ("de", "Deutsch"),
         ("es", "Español"),

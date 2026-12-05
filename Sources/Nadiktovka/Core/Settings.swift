@@ -18,17 +18,24 @@ enum InsertMode: String, CaseIterable, Identifiable {
 }
 
 enum TranscriptionModel: String, CaseIterable, Identifiable {
+    case gptTranscribe = "gpt-transcribe"
     case whisper1 = "whisper-1"
     case gpt4oTranscribe = "gpt-4o-transcribe"
     case gpt4oMiniTranscribe = "gpt-4o-mini-transcribe"
 
     var id: String { rawValue }
 
+    /// Новая модель принимает подсказки иначе: список ожидаемых языков
+    /// `languages[]` вместо одного `language` и список терминов `keywords[]`
+    /// вместо склеенного `prompt`. Старые моделей таких полей не знают.
+    var takesKeywords: Bool { self == .gptTranscribe }
+
     var title: String {
         switch self {
-        case .whisper1: return "whisper-1 (классический Whisper)"
-        case .gpt4oTranscribe: return "gpt-4o-transcribe (точнее)"
-        case .gpt4oMiniTranscribe: return "gpt-4o-mini-transcribe (дешевле)"
+        case .gptTranscribe: return "gpt-transcribe (новая, точнее и дешевле)"
+        case .whisper1: return "whisper-1 (старая, до 26.02.2027)"
+        case .gpt4oTranscribe: return "gpt-4o-transcribe (старая, до 26.02.2027)"
+        case .gpt4oMiniTranscribe: return "gpt-4o-mini-transcribe (старая, до 26.02.2027)"
         }
     }
 }
@@ -62,7 +69,7 @@ final class Settings {
 
     private init() {
         defaults.register(defaults: [
-            Key.model: TranscriptionModel.whisper1.rawValue,
+            Key.model: TranscriptionModel.gptTranscribe.rawValue,
             Key.language: "ru",
             Key.insertMode: InsertMode.paste.rawValue,
             Key.playSounds: true,
@@ -103,7 +110,7 @@ final class Settings {
     }
 
     var model: TranscriptionModel {
-        get { TranscriptionModel(rawValue: defaults.string(forKey: Key.model) ?? "") ?? .whisper1 }
+        get { TranscriptionModel(rawValue: defaults.string(forKey: Key.model) ?? "") ?? .gptTranscribe }
         set { defaults.set(newValue.rawValue, forKey: Key.model) }
     }
 
